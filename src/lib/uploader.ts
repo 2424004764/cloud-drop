@@ -19,6 +19,27 @@ export interface UploadItem {
 const MAX_SINGLE_FILE = 500 * 1024 * 1024;
 const CONCURRENCY = 2;
 
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  bmp: "image/bmp",
+  ico: "image/x-icon",
+  svg: "image/svg+xml",
+};
+
+function inferContentType(name: string, provided?: string): string {
+  const clean = (provided || "").split(";")[0].trim();
+  if (clean && clean !== "application/octet-stream") return clean;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > -1 ? name.slice(dot + 1).toLowerCase() : "";
+  return MIME_BY_EXT[ext] ?? "application/octet-stream";
+}
+
 export class UploadManager {
   items: UploadItem[] = [];
   /** 每个文件成功后触发一次 */
@@ -55,7 +76,7 @@ export class UploadManager {
       return;
     }
     const id = ++this.seq;
-    const type = (contentType || blob.type || "application/octet-stream").split(";")[0].trim();
+    const type = inferContentType(name, contentType || blob.type);
     this.blobs.set(id, { blob, contentType: type });
     if (folderId) this.folderIds.set(id, folderId);
     this.items.push({

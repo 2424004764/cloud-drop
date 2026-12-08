@@ -87,3 +87,31 @@ export function sanitizeFilename(name: string): string {
   const cleaned = last.replace(/[\u0000-\u001f\u007f]/g, "").trim();
   return (cleaned || "file").slice(0, 255);
 }
+
+const PREVIEW_MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  bmp: "image/bmp",
+  ico: "image/x-icon",
+  svg: "image/svg+xml",
+};
+
+/** 补全常见可预览文件的 MIME 类型，避免 R2 存为 application/octet-stream 时浏览器拒绝内联预览 */
+export function resolveContentType(filename: string, stored?: string): string {
+  const normalized = stored?.split(";")[0].trim().toLowerCase();
+  if (
+    normalized &&
+    normalized !== "application/octet-stream" &&
+    normalized !== "binary/octet-stream"
+  ) {
+    return stored!;
+  }
+  const dot = filename.lastIndexOf(".");
+  const ext = dot > -1 ? filename.slice(dot + 1).toLowerCase() : "";
+  return PREVIEW_MIME_BY_EXT[ext] ?? stored ?? "application/octet-stream";
+}

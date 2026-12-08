@@ -4,7 +4,7 @@
 //   GET /s/<token>/f/<index>  : 下载第 index 个文件（?p=1 为 inline 预览）
 
 import { Zip, ZipPassThrough } from "fflate";
-import { contentDisposition, filenameFromKey } from "../lib/files";
+import { contentDisposition, filenameFromKey, resolveContentType } from "../lib/files";
 import { resolveShareId, verifyShareToken } from "../lib/share";
 
 function formatBytes(bytes: number): string {
@@ -49,9 +49,12 @@ function renderSharePage(o: {
   files: { name: string; size: number; index: number }[];
   token: string;
 }): string {
+  const previewableExts = new Set(["pdf", "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp"]);
   const fileRows = o.files
-    .map((f, i) => {
-      const initial = escapeHtml((f.name.match(/\.(.{1,4})$/)?.[1] ?? "文件").toUpperCase());
+    .map((f) => {
+      const ext = (f.name.match(/\.([^.]+)$/)?.[1] ?? "").toLowerCase();
+      const initial = escapeHtml((ext || "文件").toUpperCase());
+      const canPreview = previewableExts.has(ext);
       return `
       <li class="row">
         <span class="badge">${initial.length <= 4 ? initial : "FILE"}</span>
@@ -59,7 +62,10 @@ function renderSharePage(o: {
           <span class="name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
           <span class="size">${formatBytes(f.size)}</span>
         </span>
-        <a class="btn" href="/s/${o.token}/f/${f.index}">下载</a>
+        <span class="actions">
+          ${canPreview ? `<a class="btn-ghost" href="/s/${o.token}/f/${f.index}?p=1" target="_blank" rel="noopener">预览</a>` : ""}
+          <a class="btn" href="/s/${o.token}/f/${f.index}">下载</a>
+        </span>
       </li>`;
     })
     .join("");
@@ -91,6 +97,8 @@ function renderSharePage(o: {
     .row + .row { border-color: #232329 !important; }
     .hint { color: #7c7c85 !important; }
     .sub { color: #8f8f98 !important; }
+    .btn-ghost { color: #e4e4e7 !important; border-color: #2e2e36 !important; }
+    .btn-ghost:hover { background: #1e1e24 !important; }
   }
   .card {
     width: 100%; max-width: 560px; background: #fff; border: 1px solid #e6e6ea;
@@ -115,6 +123,10 @@ function renderSharePage(o: {
   .meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .size { font-size: 11px; color: #71717a; font-variant-numeric: tabular-nums; }
+  .actions { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+  .btn-ghost { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #3f3f46; border: 1px solid #e4e4e7;
+               text-decoration: none; padding: 6px 12px; border-radius: 8px; }
+  .btn-ghost:hover { background: #f4f4f5; }
   .btn { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #fff; background: #18181b;
          text-decoration: none; padding: 7px 14px; border-radius: 8px; }
   .btn:hover { background: #27272a; }
@@ -278,10 +290,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response("Gone", { status: 404, headers: { "Cache-Control": "no-store" } });
     }
     const inline = new URL(request.url).searchParams.get("p") === "1";
+    const filename = filenameFromKey(target.key);
     const headers = new Headers();
-    headers.set("Content-Type", object.httpMetadata?.contentType ?? "application/octet-stream");
+    headers.set("Content-Type", resolveContentType(filename, object.httpMetadata?.contentType));
     headers.set("Content-Length", String(object.size));
-    headers.set("Content-Disposition", contentDisposition(filenameFromKey(target.key), inline ? "inline" : "attachment"));
+    headers.set("Content-Disposition", contentDisposition(filename, inline ? "inline" : "attachment"));
+    headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Cache-Control", "private, max-age=0, must-revalidate");
     return new Response(object.body, { headers });
   }

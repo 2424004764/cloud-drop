@@ -13,6 +13,7 @@ import {
   isAdminUser,
   keyFromParams,
   listAllObjects,
+  resolveContentType,
   userPrefix,
 } from "../../lib/files";
 import {
@@ -111,10 +112,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   if (!object) return errorResponse(404, "not_found", "文件不存在或已被删除");
 
   const mode = new URL(request.url).searchParams.get("mode") === "preview" ? "inline" : "attachment";
+  const filename = filenameFromKey(key);
+  const contentType = resolveContentType(filename, object.httpMetadata?.contentType);
   const headers = new Headers();
-  headers.set("Content-Type", object.httpMetadata?.contentType ?? "application/octet-stream");
+  headers.set("Content-Type", contentType);
   headers.set("Content-Length", String(object.size));
-  headers.set("Content-Disposition", contentDisposition(filenameFromKey(key), mode));
+  headers.set("Content-Disposition", contentDisposition(filename, mode));
+  headers.set("X-Content-Type-Options", "nosniff");
   headers.set("ETag", object.httpEtag);
   headers.set("Cache-Control", "private, no-store");
 
