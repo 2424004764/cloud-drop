@@ -1,6 +1,7 @@
 // GET /api/files 与 /api/files/<key...> — 文件列表与单文件操作（可选 catch-all 路由）
-//   GET /api/files                     : 列出当前用户的文件（含文件夹清单；管理员可见全部）
+//   GET /api/files                     : 列出当前用户的文件（含文件夹清单与备注；管理员可见全部）
 //   GET /api/files/<key>?mode=preview  : 在线预览（inline）；默认 download（attachment）
+//   PATCH /api/files/<key>             : 更新文件备注（存清单，零额度消耗）
 //   DELETE /api/files/<key>            : 删除对象 + 清理清单 + 代理主站退还存储额度
 //
 // 注意：Pages Functions 的可选 catch-all 也会匹配 /api/files 本身，
@@ -20,6 +21,7 @@ import {
   isMetaKey,
   ownerPrefixOfKey,
   readManifest,
+  sanitizeNote,
   writeManifest,
 } from "../../lib/folders";
 import {
@@ -28,7 +30,7 @@ import {
   refundStorage,
   requireAuth,
 } from "../../lib/oauth";
-import { errorResponse, jsonResponse } from "../../lib/http";
+import { errorResponse, jsonResponse, readJsonBody } from "../../lib/http";
 
 function getParam(context: { params: unknown }): string | undefined {
   const raw = (context.params as { key?: string | string[] } | undefined)?.key;
@@ -76,6 +78,7 @@ async function listFiles(context: { env: Env; request: Request }): Promise<Respo
         uploadedAt: object.uploaded.toISOString(),
         contentType: object.httpMetadata?.contentType ?? "application/octet-stream",
         folderId: (manifest?.files[object.key]?.folderId ?? null) as string | null,
+        note: manifest?.files[object.key]?.note ?? "",
       };
     })
     .sort((a, b) => (a.uploadedAt < b.uploadedAt ? 1 : -1));
@@ -123,6 +126,51 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   headers.set("Cache-Control", "private, no-store");
 
   return new Response(object.body, { status: 200, headers });
+};
+
+/* ---------------- PATCH /api/files/<key>：设置文件备注 ---------------- */
+
+interface PatchFileBody {
+  note?: unknown;
+}
+
+export const onRequestPatch: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
+  const auth = await requireAuth(request, env);
+  if (!isAuthContext(auth)) return auth;
+  const { session } = auth;
+
+  const keyParam = getParam(context);
+  if (!keyParam) return errorResponse(400, "invalid_request", "缺少文件路径");
+  const key = keyFromParams(keyParam);
+  if (isMetaKey(key)) return errorResponse(403, "forbidden", "无权修改内部对象");
+  const admin = isAdminUser(session.user, env);
+  if (!isAllowedKey(key, session.user, admin)) {
+    return errorResponse(403, "forbidden", "无权修改该文件");
+  }
+
+  const body = await readJsonBody<PatchFileBody>(request);
+  if (!body || typeof body.note !== "string") {
+    return errorResponse(400, "invalid_request", "缺少备注内容");
+  }
+
+  const head = await env.MY_BUCKET.head(key);
+  if (!head) return errorResponse(404, "not_found", "文件不存在或已被删除");
+
+  const ownerPrefix = ownerPrefixOfKey(key) ?? userPrefix(session.user.sub);
+  const manifest = await readManifest(env.MY_BUCKET, ownerPrefix);
+  const prev = manifest.files[key];
+  const note = sanitizeNote(body.note);
+  const folderId = prev?.folderId ?? null;
+
+  if (!note && folderId === null) {
+    delete manifest.files[key];
+  } else {
+    manifest.files[key] = note ? { folderId, note } : { folderId };
+  }
+
+  await writeManifest(env.MY_BUCKET, ownerPrefix, manifest);
+  return jsonResponse({ ok: true, key, note });
 };
 
 /* ---------------- DELETE /api/files/<key>：删除 + 清理清单 + 退额 ---------------- */

@@ -80,7 +80,7 @@ export function TopBar({
               ref={searchInputRef}
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="搜索文件名…（按 / 聚焦）"
+              placeholder="搜索文件名或备注…（按 / 聚焦）"
               className="h-9 rounded-full border-transparent bg-muted/70 pl-9 pr-8 focus-visible:bg-card"
             />
             {search && (
@@ -189,7 +189,7 @@ export function TopBar({
             ref={searchInputRef}
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="搜索文件名…"
+            placeholder="搜索文件名或备注…"
             className="h-9 rounded-full border-transparent bg-muted/70 pl-9 pr-8"
           />
           {search && (

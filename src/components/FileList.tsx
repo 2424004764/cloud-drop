@@ -1,4 +1,4 @@
-import { Download, Folder, FolderInput, Share2, Trash2 } from "lucide-react";
+import { Download, Folder, FolderInput, Share2, StickyNote, Trash2 } from "lucide-react";
 import type { CloudFile } from "../lib/types";
 import { formatBytes, formatFullTime, formatRelativeTime } from "../lib/format";
 import { kindIconFor } from "../lib/kind";
@@ -16,6 +16,7 @@ interface FileListProps {
   getLocationLabel?: (file: CloudFile) => string | null;
   getDragPayload: (file: CloudFile) => DragPayload | null;
   onOpen: (file: CloudFile) => void;
+  onEditNote: (file: CloudFile) => void;
   onShare: (file: CloudFile) => void;
   onMove: (file: CloudFile) => void;
   onDelete: (file: CloudFile) => void;
@@ -31,6 +32,7 @@ export function FileList({
   getLocationLabel,
   getDragPayload,
   onOpen,
+  onEditNote,
   onShare,
   onMove,
   onDelete,
@@ -40,7 +42,7 @@ export function FileList({
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       {/* 表头 */}
-      <div className="hidden grid-cols-[auto_minmax(0,1fr)_6.5rem_8rem_10rem] items-center gap-3 border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium text-muted-foreground sm:grid">
+      <div className="hidden grid-cols-[auto_minmax(0,1fr)_6.5rem_8rem_11rem] items-center gap-3 border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium text-muted-foreground sm:grid">
         <Checkbox
           checked={allVisibleSelected}
           indeterminate={anyVisibleSelected && !allVisibleSelected}
@@ -91,6 +93,20 @@ export function FileList({
               <div className="truncate text-sm font-medium text-foreground" title={file.filename}>
                 {file.filename}
               </div>
+              {file.note && (
+                <button
+                  type="button"
+                  title={`备注：${file.note}（点击编辑）`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onEditNote(file);
+                  }}
+                  className="mt-0.5 flex max-w-full items-center gap-1 text-left text-[11px] text-amber-700/90 transition hover:text-amber-600 dark:text-amber-400/90 dark:hover:text-amber-300"
+                >
+                  <StickyNote className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{file.note}</span>
+                </button>
+              )}
               {getLocationLabel && getLocationLabel(file) && (
                 <div
                   className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-indigo-500/90 dark:text-indigo-400/90"
@@ -115,7 +131,24 @@ export function FileList({
               {formatRelativeTime(file.uploadedAt)}
             </span>
 
-            <div className="flex w-40 shrink-0 items-center justify-end gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100">
+            <div className="flex w-44 shrink-0 items-center justify-end gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100">
+              <button
+                type="button"
+                aria-label={file.note ? "编辑备注" : "设置备注"}
+                title={file.note ? "编辑备注" : "设置备注"}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onEditNote(file);
+                }}
+                className={cn(
+                  "flex h-7 w-7 items-center justify-center rounded-lg transition hover:bg-muted",
+                  file.note
+                    ? "text-amber-600 hover:text-amber-500 dark:text-amber-400"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <StickyNote className="h-4 w-4" />
+              </button>
               <button
                 type="button"
                 aria-label="分享"

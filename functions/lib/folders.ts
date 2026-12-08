@@ -10,11 +10,16 @@ export interface FolderNode {
   parentId: string | null;
 }
 
+export interface FileMetaEntry {
+  folderId: string | null;
+  note?: string;
+}
+
 export interface Manifest {
   v: 1;
   folders: FolderNode[];
-  /** object key -> 归属文件夹（null = 根目录） */
-  files: Record<string, { folderId: string | null }>;
+  /** object key -> 文件元数据（归属文件夹、备注） */
+  files: Record<string, FileMetaEntry>;
 }
 
 export const EMPTY_MANIFEST: Manifest = { v: 1, folders: [], files: {} };
@@ -73,6 +78,15 @@ export function sanitizeFolderName(name: string): string {
     .trim()
     .slice(0, 80);
   return cleaned;
+}
+
+/** 清洗文件备注：统一换行、去掉除换行外的控制字符，限长 500 */
+export function sanitizeNote(note: string): string {
+  return (note ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, 500);
 }
 
 /** 收集 folderId 的全部后代（不含自身），用于防环 */

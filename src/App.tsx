@@ -25,6 +25,7 @@ import { SelectionBar } from "./components/SelectionBar";
 import { ShareDialog } from "./components/ShareDialog";
 import { MoveDialog } from "./components/MoveDialog";
 import { FolderDialog } from "./components/FolderDialog";
+import { NoteDialog } from "./components/NoteDialog";
 import { TextPreviewModal } from "./components/TextPreviewModal";
 import { MediaPreviewModal } from "./components/MediaPreviewModal";
 import { ConfirmDeleteDialog } from "./components/ConfirmDeleteDialog";
@@ -97,6 +98,8 @@ export default function App() {
     { mode: "create"; parentId: string | null } | { mode: "rename"; folder: FolderNode } | null
   >(null);
   const [folderDialogBusy, setFolderDialogBusy] = useState(false);
+  const [noteFile, setNoteFile] = useState<CloudFile | null>(null);
+  const [noteSaving, setNoteSaving] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const refundTimersRef = useRef<number[]>([]);
@@ -250,7 +253,8 @@ export default function App() {
     pasteText !== null ||
     !!shareFiles ||
     !!moveTarget ||
-    !!folderDialog;
+    !!folderDialog ||
+    !!noteFile;
 
   useEffect(() => {
     if (!user) return;
@@ -307,7 +311,11 @@ export default function App() {
     }
     const keyword = search.trim().toLowerCase();
     if (keyword) {
-      list = list.filter((f) => f.filename.toLowerCase().includes(keyword));
+      list = list.filter(
+        (f) =>
+          f.filename.toLowerCase().includes(keyword) ||
+          (f.note ?? "").toLowerCase().includes(keyword),
+      );
     }
     if (kindFilter !== "all") {
       list = list.filter((f) => kindOf(f.filename) === kindFilter);
@@ -673,6 +681,29 @@ export default function App() {
     [toast, refreshFiles],
   );
 
+  /* ---------------- 文件备注 ---------------- */
+  const submitFileNote = useCallback(
+    async (file: CloudFile, note: string) => {
+      setNoteSaving(true);
+      try {
+        const result = await api.updateFileNote(file.key, note);
+        setFiles((prev) =>
+          prev ? prev.map((f) => (f.key === file.key ? { ...f, note: result.note } : f)) : prev,
+        );
+        setPreviewFile((prev) =>
+          prev && prev.key === file.key ? { ...prev, note: result.note } : prev,
+        );
+        setNoteFile(null);
+        toast("success", result.note ? "备注已保存" : "备注已清空");
+      } catch (error) {
+        handleAuthError(error);
+      } finally {
+        setNoteSaving(false);
+      }
+    },
+    [toast, handleAuthError],
+  );
+
   /* ---------------- 文本编辑保存 ---------------- */
   const saveTextFile = useCallback(
     async (file: CloudFile, content: string): Promise<boolean> => {
@@ -684,9 +715,12 @@ export default function App() {
           content_type: "text/plain",
         });
         await putWithProgress(credential.upload_url, blob, credential.content_type);
-        // 新版本归入原文件所在文件夹
+        // 新版本归入原文件所在文件夹并保留备注
         if (file.folderId) {
           await api.moveItems({ keys: [credential.object_key], folderId: file.folderId }).catch(() => undefined);
+        }
+        if (file.note) {
+          await api.updateFileNote(credential.object_key, file.note).catch(() => undefined);
         }
         await api.deleteFile(file.key);
         toast("success", `「${file.filename}」已保存为新版本`);
@@ -733,6 +767,7 @@ export default function App() {
     setShareFiles(null);
     setMoveTarget(null);
     setFolderDialog(null);
+    setNoteFile(null);
     setCurrentFolderId(null);
   }, []);
 
@@ -900,6 +935,7 @@ export default function App() {
                       locationLabel={searching ? locationLabelOf(file) : null}
                       getDragPayload={buildFileDragPayload}
                       onOpen={setPreviewFile}
+                      onEditNote={setNoteFile}
                       onShare={(f) => setShareFiles([f])}
                       onMove={(f) => setMoveTarget({ keys: [f.key], folderIds: [] })}
                       onDelete={(f) => {
@@ -950,6 +986,7 @@ export default function App() {
                   getLocationLabel={searching ? locationLabelOf : undefined}
                   getDragPayload={buildFileDragPayload}
                   onOpen={setPreviewFile}
+                  onEditNote={setNoteFile}
                   onShare={(f) => setShareFiles([f])}
                   onMove={(f) => setMoveTarget({ keys: [f.key], folderIds: [] })}
                   onDelete={(f) => {
@@ -977,15 +1014,30 @@ export default function App() {
 
       {/* 弹窗 */}
       {previewFile && isMediaPreview && (
-        <MediaPreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
+        <MediaPreviewModal
+          file={previewFile}
+          onClose={() => {
+            if (!noteFile) setPreviewFile(null);
+          }}
+          onEditNote={setNoteFile}
+        />
       )}
       {previewFile && !isMediaPreview && (
         <TextPreviewModal
           file={previewFile}
-          onClose={() => setPreviewFile(null)}
+          onClose={() => {
+            if (!noteFile) setPreviewFile(null);
+          }}
+          onEditNote={setNoteFile}
           onSave={saveTextFile}
         />
       )}
+      <NoteDialog
+        file={noteFile}
+        submitting={noteSaving}
+        onClose={() => setNoteFile(null)}
+        onSubmit={(file, note) => void submitFileNote(file, note)}
+      />
       <ShareDialog
         open={!!shareFiles}
         files={shareFiles ?? []}

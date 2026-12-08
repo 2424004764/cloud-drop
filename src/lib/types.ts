@@ -30,6 +30,7 @@ export interface CloudFile {
   uploadedAt: string;
   contentType: string;
   folderId: string | null;
+  note: string;
 }
 
 export interface UploadCredential {

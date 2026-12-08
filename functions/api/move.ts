@@ -88,7 +88,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const manifest =
         ownerPrefix === ownPrefix ? ownManifest : await readManifest(env.MY_BUCKET, ownerPrefix);
       for (const key of prefixKeys) {
-        manifest.files[key] = { folderId: targetFolderId };
+        const prev = manifest.files[key];
+        const next: { folderId: string | null; note?: string } = { folderId: targetFolderId };
+        if (prev?.note) next.note = prev.note;
+        if (next.folderId === null && !next.note) {
+          delete manifest.files[key];
+        } else {
+          manifest.files[key] = next;
+        }
       }
       await writeManifest(env.MY_BUCKET, ownerPrefix, manifest);
     }),

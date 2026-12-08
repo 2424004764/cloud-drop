@@ -85,7 +85,13 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   let filesAffected = 0;
   for (const [key, placement] of Object.entries(manifest.files)) {
     if (placement.folderId && doomed.has(placement.folderId)) {
-      manifest.files[key] = { folderId: parentId };
+      const next: { folderId: string | null; note?: string } = { folderId: parentId };
+      if (placement.note) next.note = placement.note;
+      if (next.folderId === null && !next.note) {
+        delete manifest.files[key];
+      } else {
+        manifest.files[key] = next;
+      }
       filesAffected += 1;
     }
   }

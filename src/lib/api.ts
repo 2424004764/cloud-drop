@@ -162,6 +162,14 @@ export const api = {
     return request<DeleteResult>(`/api/files/${encodeKey(key)}`, { method: "DELETE" });
   },
 
+  updateFileNote(key: string, note: string): Promise<{ ok: boolean; key: string; note: string }> {
+    return request<{ ok: boolean; key: string; note: string }>(`/api/files/${encodeKey(key)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note }),
+    });
+  },
+
   createShare(keys: string[], expiresIn: number | null): Promise<ShareCreateResult> {
     return request<ShareCreateResult>("/api/share", {
       method: "POST",

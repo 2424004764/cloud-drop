@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, Pencil, Save, X } from "lucide-react";
+import { Check, Copy, Download, Pencil, Save, StickyNote, X } from "lucide-react";
 import type { CloudFile } from "../lib/types";
 import { api, downloadUrl } from "../lib/api";
 import { formatBytes, formatFullTime } from "../lib/format";
@@ -14,11 +14,12 @@ const PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 interface TextPreviewModalProps {
   file: CloudFile | null;
   onClose: () => void;
+  onEditNote: (file: CloudFile) => void;
   /** 保存为新版本：申请新凭证直传 → 删除旧对象退额 → 刷新列表。成功返回 true */
   onSave: (file: CloudFile, content: string) => Promise<boolean>;
 }
 
-export function TextPreviewModal({ file, onClose, onSave }: TextPreviewModalProps) {
+export function TextPreviewModal({ file, onClose, onEditNote, onSave }: TextPreviewModalProps) {
   const { toast } = useToast();
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,8 +28,11 @@ export function TextPreviewModal({ file, onClose, onSave }: TextPreviewModalProp
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const fileKey = file?.key ?? null;
+  const fileSize = file?.size ?? 0;
+
   useEffect(() => {
-    if (!file) return;
+    if (!fileKey) return;
     // 重置状态
     setContent("");
     setError(null);
@@ -36,15 +40,15 @@ export function TextPreviewModal({ file, onClose, onSave }: TextPreviewModalProp
     setSaving(false);
     setCopied(false);
 
-    if (file.size > PREVIEW_MAX_BYTES) {
-      setError(`文件较大（${formatBytes(file.size)}），超过 2MB 在线预览上限，请下载后查看`);
+    if (fileSize > PREVIEW_MAX_BYTES) {
+      setError(`文件较大（${formatBytes(fileSize)}），超过 2MB 在线预览上限，请下载后查看`);
       return;
     }
 
     let cancelled = false;
     setLoading(true);
     api
-      .fetchText(file.key)
+      .fetchText(fileKey)
       .then((text) => {
         if (!cancelled) setContent(text);
       })
@@ -57,7 +61,7 @@ export function TextPreviewModal({ file, onClose, onSave }: TextPreviewModalProp
     return () => {
       cancelled = true;
     };
-  }, [file]);
+  }, [fileKey, fileSize]);
 
   if (!file) return null;
 
@@ -109,6 +113,21 @@ export function TextPreviewModal({ file, onClose, onSave }: TextPreviewModalProp
             </Button>
           </>
         )}
+        <button
+          type="button"
+          onClick={() => onEditNote(file)}
+          aria-label={file.note ? "编辑备注" : "设置备注"}
+          title={file.note ? "编辑备注" : "设置备注"}
+          className={cn(
+            "flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors hover:bg-muted/70",
+            file.note
+              ? "text-amber-600 hover:text-amber-500 dark:text-amber-400"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <StickyNote className="h-4 w-4" />
+          <span className="hidden sm:inline">{file.note ? "备注" : "加备注"}</span>
+        </button>
         <a
           href={downloadUrl(file.key)}
           aria-label="下载"
@@ -119,6 +138,18 @@ export function TextPreviewModal({ file, onClose, onSave }: TextPreviewModalProp
           <span className="hidden sm:inline">下载</span>
         </a>
       </ModalHeader>
+
+      {file.note && (
+        <button
+          type="button"
+          onClick={() => onEditNote(file)}
+          title="点击编辑备注"
+          className="flex items-start gap-2 border-b border-border bg-amber-500/[0.06] px-5 py-2 text-left text-xs leading-relaxed text-amber-800 transition hover:bg-amber-500/10 dark:text-amber-300"
+        >
+          <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="whitespace-pre-wrap break-words">{file.note}</span>
+        </button>
+      )}
 
       <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
         {loading && (
