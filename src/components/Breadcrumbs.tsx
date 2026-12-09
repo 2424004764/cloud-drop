@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from "react";
 import { ChevronRight, FolderPlus, House } from "lucide-react";
 import type { FolderNode } from "../lib/types";
-import { hasDragPayload, getDragPayload, type DragPayload } from "../lib/dnd";
+import { clearDragPayload, hasDragPayload, getDragPayload, type DragPayload } from "../lib/dnd";
 import { cn } from "../lib/cn";
 
 interface BreadcrumbsProps {
@@ -29,13 +29,19 @@ export function Breadcrumbs({ path, onNavigate, onNewFolder, onDropMove, canDrop
     if (!payload || !canDrop(targetId, payload)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
-    setDropTarget(targetId);
+    if (dropTarget !== targetId) setDropTarget(targetId);
+  };
+
+  const handleDragLeave = (event: DragEvent, targetId: string | null) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setDropTarget((prev) => (prev === targetId ? undefined : prev));
   };
 
   const handleDrop = (event: DragEvent, targetId: string | null) => {
     event.preventDefault();
     setDropTarget(undefined);
     const payload = getDragPayload(event);
+    clearDragPayload();
     if (payload && canDrop(targetId, payload)) onDropMove(targetId, payload);
   };
 
@@ -53,7 +59,7 @@ export function Breadcrumbs({ path, onNavigate, onNewFolder, onDropMove, canDrop
                 disabled={isLast && !active}
                 onClick={() => onNavigate(node.id)}
                 onDragOver={(event) => handleDragOver(event, node.id)}
-                onDragLeave={() => setDropTarget((prev) => (prev === node.id ? undefined : prev))}
+                onDragLeave={(event) => handleDragLeave(event, node.id)}
                 onDrop={(event) => handleDrop(event, node.id)}
                 className={cn(
                   "flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-sm transition-colors",

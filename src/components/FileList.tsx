@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { Download, Folder, FolderInput, Share2, StickyNote, Trash2 } from "lucide-react";
 import type { CloudFile } from "../lib/types";
 import { formatBytes, formatFullTime, formatRelativeTime } from "../lib/format";
 import { kindIconFor } from "../lib/kind";
 import { downloadUrl } from "../lib/api";
-import { setDragPayload, type DragPayload } from "../lib/dnd";
+import { clearDragPayload, setDragPayload, type DragPayload } from "../lib/dnd";
 import { Checkbox } from "./ui/Checkbox";
 import { cn } from "../lib/cn";
 
@@ -39,6 +40,8 @@ export function FileList({
   onToggleSelect,
   onToggleSelectAll,
 }: FileListProps) {
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       {/* 表头 */}
@@ -67,7 +70,14 @@ export function FileList({
             draggable
             onDragStart={(event) => {
               const payload = getDragPayload(file);
-              if (payload) setDragPayload(event, payload);
+              if (payload) {
+                setDraggingKey(file.key);
+                setDragPayload(event, payload);
+              }
+            }}
+            onDragEnd={() => {
+              setDraggingKey(null);
+              clearDragPayload();
             }}
             onClick={() => onOpen(file)}
             onKeyDown={(event) => {
@@ -75,6 +85,7 @@ export function FileList({
             }}
             className={cn(
               "group flex cursor-pointer items-center gap-3 border-b border-border/60 px-4 py-2.5 transition-colors last:border-b-0",
+              draggingKey === file.key && "opacity-50",
               selected ? "bg-primary/[0.06]" : "hover:bg-muted/40",
               "focus-visible:outline-none focus-visible:bg-muted/40",
             )}
@@ -165,6 +176,7 @@ export function FileList({
                 href={downloadUrl(file.key)}
                 aria-label="下载"
                 title="下载"
+                draggable={false}
                 onClick={(event) => event.stopPropagation()}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
               >

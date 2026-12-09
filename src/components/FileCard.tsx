@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { Download, Folder, FolderInput, Share2, StickyNote, Trash2 } from "lucide-react";
 import type { CloudFile } from "../lib/types";
 import { formatBytes, formatRelativeTime } from "../lib/format";
 import { IMAGE_THUMB_MAX_BYTES, isImageFile, kindIconFor } from "../lib/kind";
 import { downloadUrl, previewUrl } from "../lib/api";
-import { setDragPayload, type DragPayload } from "../lib/dnd";
+import { clearDragPayload, setDragPayload, type DragPayload } from "../lib/dnd";
 import { Checkbox } from "./ui/Checkbox";
 import { cn } from "../lib/cn";
 
@@ -33,6 +34,7 @@ export function FileCard({
   onDelete,
   onToggleSelect,
 }: FileCardProps) {
+  const [dragging, setDragging] = useState(false);
   const meta = kindIconFor(file.filename);
   const Icon = meta.icon;
   const showThumb = isImageFile(file.filename) && file.size <= IMAGE_THUMB_MAX_BYTES;
@@ -44,7 +46,14 @@ export function FileCard({
       draggable
       onDragStart={(event) => {
         const payload = getDragPayload(file);
-        if (payload) setDragPayload(event, payload);
+        if (payload) {
+          setDragging(true);
+          setDragPayload(event, payload);
+        }
+      }}
+      onDragEnd={() => {
+        setDragging(false);
+        clearDragPayload();
       }}
       onClick={() => onOpen(file)}
       onKeyDown={(event) => {
@@ -52,6 +61,7 @@ export function FileCard({
       }}
       className={cn(
         "group relative cursor-pointer overflow-hidden rounded-xl border bg-card transition-all duration-200",
+        dragging && "opacity-50",
         selected
           ? "border-primary/50 ring-2 ring-primary/40"
           : "border-border hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/30",
@@ -65,6 +75,7 @@ export function FileCard({
             src={previewUrl(file.key)}
             alt={file.filename}
             loading="lazy"
+            draggable={false}
             className={cn(
               "h-full w-full object-cover transition-transform duration-300",
               !selected && "group-hover:scale-[1.03]",
@@ -125,6 +136,7 @@ export function FileCard({
             href={downloadUrl(file.key)}
             aria-label="下载"
             title="下载"
+            draggable={false}
             onClick={(event) => event.stopPropagation()}
             className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card/90 text-muted-foreground shadow-sm backdrop-blur transition hover:text-foreground"
           >

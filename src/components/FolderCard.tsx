@@ -1,7 +1,13 @@
 import { useState, type DragEvent } from "react";
 import { Folder, FolderInput, FolderOpen, Pencil, Trash2 } from "lucide-react";
 import type { FolderNode } from "../lib/types";
-import { getDragPayload as readDragPayload, hasDragPayload, setDragPayload, type DragPayload } from "../lib/dnd";
+import {
+  clearDragPayload,
+  getDragPayload as readDragPayload,
+  hasDragPayload,
+  setDragPayload,
+  type DragPayload,
+} from "../lib/dnd";
 import { Checkbox } from "./ui/Checkbox";
 import { cn } from "../lib/cn";
 
@@ -38,12 +44,19 @@ export function FolderCard({
   onDropMove,
 }: FolderCardProps) {
   const [dragOver, setDragOver] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const itemLabel = `${itemCount} 项`;
 
   const handleDragStart = (event: DragEvent) => {
     const payload = getDragPayload(folder);
     if (!payload) return;
+    setDragging(true);
     setDragPayload(event, payload);
+  };
+
+  const handleDragEnd = () => {
+    setDragging(false);
+    clearDragPayload();
   };
 
   const handleDragOver = (event: DragEvent) => {
@@ -53,13 +66,19 @@ export function FolderCard({
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = "move";
-    setDragOver(true);
+    if (!dragOver) setDragOver(true);
+  };
+
+  const handleDragLeave = (event: DragEvent) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setDragOver(false);
   };
 
   const handleDrop = (event: DragEvent) => {
     event.stopPropagation();
     setDragOver(false);
     const payload = readDragPayload(event);
+    clearDragPayload();
     if (payload && canAcceptDrop(folder.id, payload)) {
       event.preventDefault();
       onDropMove(folder.id, payload);
@@ -114,8 +133,9 @@ export function FolderCard({
         tabIndex={0}
         draggable
         onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
         onDragOver={handleDragOver}
-        onDragLeave={() => setDragOver(false)}
+        onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => onOpen(folder)}
         onKeyDown={(event) => {
@@ -123,7 +143,12 @@ export function FolderCard({
         }}
         className={cn(
           "group flex cursor-pointer items-center gap-3 border-b border-border/60 px-4 py-2.5 transition-colors last:border-b-0",
-          selected ? "bg-primary/[0.06]" : dragOver ? "bg-primary/10 ring-1 ring-inset ring-primary/40" : "hover:bg-muted/40",
+          dragging && "opacity-50",
+          dragOver
+            ? "bg-primary/10 ring-1 ring-inset ring-primary/50"
+            : selected
+              ? "bg-primary/[0.06]"
+              : "hover:bg-muted/40",
           "focus-visible:outline-none focus-visible:bg-muted/40",
         )}
       >
@@ -163,8 +188,9 @@ export function FolderCard({
       tabIndex={0}
       draggable
       onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
       onDragOver={handleDragOver}
-      onDragLeave={() => setDragOver(false)}
+      onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={() => onOpen(folder)}
       onKeyDown={(event) => {
@@ -172,10 +198,11 @@ export function FolderCard({
       }}
       className={cn(
         "group relative cursor-pointer overflow-hidden rounded-xl border bg-card transition-all duration-200",
-        selected
-          ? "border-primary/50 ring-2 ring-primary/40"
-          : dragOver
-            ? "border-primary/60 bg-primary/[0.06] ring-2 ring-primary/40"
+        dragging && "opacity-50",
+        dragOver
+          ? "scale-[1.01] border-primary bg-primary/[0.06] ring-2 ring-primary/50 shadow-lg shadow-primary/10"
+          : selected
+            ? "border-primary/50 ring-2 ring-primary/40"
             : "border-border hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/30",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
       )}
@@ -191,6 +218,11 @@ export function FolderCard({
         >
           {dragOver ? <FolderOpen className="h-9 w-9" /> : <Folder className="h-9 w-9" />}
         </span>
+        {dragOver && (
+          <span className="pointer-events-none absolute bottom-2 rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-medium text-primary-foreground shadow-sm">
+            松手移入文件夹
+          </span>
+        )}
 
         <div
           className={cn(

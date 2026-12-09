@@ -440,9 +440,17 @@ export default function App() {
         if (folderId === target) return false;
         if (target && descendantIds(folders, folderId).has(target)) return false;
       }
-      return true;
+      const hasMovableFile = payload.keys.some((key) => {
+        const file = (files ?? []).find((f) => f.key === key);
+        return !file || file.folderId !== target;
+      });
+      const hasMovableFolder = payload.folderIds.some((folderId) => {
+        const folder = folders.find((f) => f.id === folderId);
+        return !folder || folder.parentId !== target;
+      });
+      return hasMovableFile || hasMovableFolder;
     },
-    [folders],
+    [files, folders],
   );
 
   const handleDropMove = useCallback(
@@ -460,11 +468,46 @@ export default function App() {
         toast("info", "所选内容已在该文件夹中");
         return;
       }
+
+      // 乐观更新，松手立即生效，失败时自动回滚
+      const prevFiles = files;
+      const prevFolders = folders;
+      const keySet = new Set(keys);
+      const folderIdSet = new Set(folderIds);
+      if (keys.length > 0) {
+        setFiles((curr) =>
+          curr ? curr.map((f) => (keySet.has(f.key) ? { ...f, folderId: target } : f)) : curr,
+        );
+        setSelectedKeys((curr) => {
+          if (curr.size === 0) return curr;
+          const next = new Set(curr);
+          keys.forEach((k) => next.delete(k));
+          return next;
+        });
+      }
+      if (folderIds.length > 0) {
+        setFolders((curr) =>
+          curr.map((f) => (folderIdSet.has(f.id) ? { ...f, parentId: target } : f)),
+        );
+        setSelectedFolderIds((curr) => {
+          if (curr.size === 0) return curr;
+          const next = new Set(curr);
+          folderIds.forEach((id) => next.delete(id));
+          return next;
+        });
+      }
+
       try {
         await api.moveItems({ keys, folderIds, folderId: target });
-        toast("success", `已移动 ${keys.length + folderIds.length} 项`);
+        const targetName = target ? folders.find((f) => f.id === target)?.name : "全部文件";
+        toast(
+          "success",
+          `已移入「${targetName ?? "目标文件夹"}」（${keys.length + folderIds.length} 项）`,
+        );
         void refreshFiles();
       } catch (error) {
+        setFiles(prevFiles);
+        setFolders(prevFolders);
         toast("error", error instanceof Error ? error.message : "移动失败");
       }
     },
