@@ -50,7 +50,12 @@ export function TextPreviewModal({ file, onClose, onEditNote, onSave }: TextPrev
     api
       .fetchText(fileKey)
       .then((text) => {
-        if (!cancelled) setContent(text);
+        if (cancelled) return;
+        if (text.includes("\u0000")) {
+          setError("检测到二进制内容，暂不支持纯文本预览，请下载后查看");
+          return;
+        }
+        setContent(text);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "读取文件失败");

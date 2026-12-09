@@ -39,7 +39,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 /** 401 时自动走一次「刷新会话 → 重试」；刷新全程串行化，避免 refresh_token 轮换竞态 */
 let refreshing: Promise<CloudUser | null> | null = null;
 
-async function request<T>(url: string, init?: RequestInit, allowRetry = true): Promise<T> {
+async function fetchRaw(url: string, init?: RequestInit, allowRetry = true): Promise<Response> {
   const response = await fetch(url, { credentials: "same-origin", ...init });
   if (response.status === 401 && allowRetry && !url.startsWith("/api/auth/")) {
     refreshing ??= fetchSession().finally(() => {
@@ -47,9 +47,14 @@ async function request<T>(url: string, init?: RequestInit, allowRetry = true): P
     });
     const user = await refreshing;
     if (!user) throw new ApiError(401, "unauthorized", "登录已过期，请重新登录");
-    return request<T>(url, init, false);
+    return fetchRaw(url, init, false);
   }
   if (!response.ok) throw await toApiError(response);
+  return response;
+}
+
+async function request<T>(url: string, init?: RequestInit, allowRetry = true): Promise<T> {
+  const response = await fetchRaw(url, init, allowRetry);
   return (await response.json()) as T;
 }
 
@@ -179,9 +184,13 @@ export const api = {
   },
 
   async fetchText(key: string): Promise<string> {
-    const response = await fetch(previewUrl(key), { credentials: "same-origin" });
-    if (!response.ok) throw await toApiError(response);
+    const response = await fetchRaw(previewUrl(key));
     return response.text();
+  },
+
+  async fetchArrayBuffer(key: string): Promise<ArrayBuffer> {
+    const response = await fetchRaw(previewUrl(key));
+    return response.arrayBuffer();
   },
 };
 

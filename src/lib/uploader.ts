@@ -21,6 +21,8 @@ const CONCURRENCY = 2;
 
 const MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  doc: "application/msword",
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -30,6 +32,13 @@ const MIME_BY_EXT: Record<string, string> = {
   bmp: "image/bmp",
   ico: "image/x-icon",
   svg: "image/svg+xml",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
 };
 
 function inferContentType(name: string, provided?: string): string {

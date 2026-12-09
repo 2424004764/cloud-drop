@@ -3,7 +3,7 @@ import { Download, ExternalLink, Loader2, StickyNote } from "lucide-react";
 import type { CloudFile } from "../lib/types";
 import { downloadUrl, previewUrl } from "../lib/api";
 import { formatBytes, formatFullTime } from "../lib/format";
-import { extOf } from "../lib/kind";
+import { extOf, kindIconFor, kindOf } from "../lib/kind";
 import { Modal, ModalHeader } from "./ui/Modal";
 import { cn } from "../lib/cn";
 
@@ -13,7 +13,7 @@ interface MediaPreviewModalProps {
   onEditNote: (file: CloudFile) => void;
 }
 
-/** 图片 / PDF 在线预览 */
+/** 图片 / PDF / 音视频在线预览，以及其他不支持在线预览文件的详情下载弹窗 */
 export function MediaPreviewModal({ file, onClose, onEditNote }: MediaPreviewModalProps) {
   const [pdfLoading, setPdfLoading] = useState(true);
 
@@ -22,14 +22,35 @@ export function MediaPreviewModal({ file, onClose, onEditNote }: MediaPreviewMod
   }, [file?.key]);
 
   if (!file) return null;
-  const isPdf = extOf(file.filename) === "pdf";
+  const kind = kindOf(file.filename);
+  const ext = extOf(file.filename);
+  const isPdf = ext === "pdf";
+  const isImage = kind === "image";
+  const isVideo = kind === "video";
+  const isAudio = kind === "audio";
   const inlineUrl = previewUrl(file.key);
+  const meta = kindIconFor(file.filename);
+  const Icon = meta.icon;
+
+  const modeLabel = isPdf
+    ? " · PDF 预览"
+    : isVideo
+      ? " · 视频播放"
+      : isAudio
+        ? " · 音频播放"
+        : !isImage
+          ? ` · ${meta.label}`
+          : "";
 
   return (
-    <Modal open onClose={onClose} className={isPdf ? "max-w-5xl" : "max-w-4xl"}>
+    <Modal
+      open
+      onClose={onClose}
+      className={isPdf ? "max-w-5xl" : isImage || isVideo ? "max-w-4xl" : "max-w-lg"}
+    >
       <ModalHeader
         title={file.filename}
-        subtitle={`${formatBytes(file.size)} · ${formatFullTime(file.uploadedAt)}${isPdf ? " · PDF 预览" : ""}`}
+        subtitle={`${formatBytes(file.size)} · ${formatFullTime(file.uploadedAt)}${modeLabel}`}
         onClose={onClose}
       >
         <button
@@ -86,7 +107,7 @@ export function MediaPreviewModal({ file, onClose, onEditNote }: MediaPreviewMod
       <div
         className={cn(
           "relative flex min-h-0 flex-1 items-center justify-center overflow-auto bg-muted/30",
-          isPdf ? "p-2 sm:p-3" : "p-4",
+          isPdf ? "p-2 sm:p-3" : "p-4 sm:p-6",
         )}
       >
         {isPdf ? (
@@ -105,12 +126,46 @@ export function MediaPreviewModal({ file, onClose, onEditNote }: MediaPreviewMod
               className="h-[78vh] w-full rounded-lg border border-border bg-white"
             />
           </>
-        ) : (
+        ) : isImage ? (
           <img
             src={inlineUrl}
             alt={file.filename}
-            className={cn("max-h-[70vh] max-w-full rounded-lg object-contain shadow-lg")}
+            className="max-h-[70vh] max-w-full rounded-lg object-contain shadow-lg"
           />
+        ) : isVideo ? (
+          <video
+            key={file.key}
+            src={inlineUrl}
+            controls
+            playsInline
+            className="max-h-[70vh] w-full rounded-lg bg-black shadow-lg"
+          />
+        ) : isAudio ? (
+          <div className="flex w-full flex-col items-center gap-4 py-6">
+            <span className={cn("flex h-16 w-16 items-center justify-center rounded-2xl", meta.tile)}>
+              <Icon className="h-8 w-8" />
+            </span>
+            <audio key={file.key} src={inlineUrl} controls className="w-full max-w-md" />
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-4 py-8 text-center">
+            <span className={cn("flex h-16 w-16 items-center justify-center rounded-2xl", meta.tile)}>
+              <Icon className="h-8 w-8" />
+            </span>
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-foreground">暂不支持在线预览此格式</p>
+              <p className="text-xs text-muted-foreground">
+                {ext ? `.${ext.toUpperCase()} 文件` : "二进制文件"} · {formatBytes(file.size)}，请下载到本地查看
+              </p>
+            </div>
+            <a
+              href={downloadUrl(file.key)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90"
+            >
+              <Download className="h-4 w-4" />
+              下载文件
+            </a>
+          </div>
         )}
       </div>
     </Modal>

@@ -90,6 +90,8 @@ export function sanitizeFilename(name: string): string {
 
 const PREVIEW_MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  doc: "application/msword",
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -99,6 +101,13 @@ const PREVIEW_MIME_BY_EXT: Record<string, string> = {
   bmp: "image/bmp",
   ico: "image/x-icon",
   svg: "image/svg+xml",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
 };
 
 /** 补全常见可预览文件的 MIME 类型，避免 R2 存为 application/octet-stream 时浏览器拒绝内联预览 */

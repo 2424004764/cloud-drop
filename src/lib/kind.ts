@@ -37,6 +37,17 @@ export function isTextFile(filename: string): boolean {
   return TEXT_EXTS.has(extOf(filename));
 }
 
+export function isWordFile(filename: string): boolean {
+  const ext = extOf(filename);
+  return ext === "docx" || ext === "doc";
+}
+
+export function isPreviewableText(filename: string, contentType?: string): boolean {
+  if (isTextFile(filename)) return true;
+  const mime = (contentType ?? "").split(";")[0].trim().toLowerCase();
+  return mime.startsWith("text/") || mime === "application/json" || mime === "application/xml";
+}
+
 export function isImageFile(filename: string): boolean {
   return IMAGE_EXTS.has(extOf(filename));
 }
@@ -109,6 +120,7 @@ const KIND_META: Record<FileKind, KindMeta> = {
 const CODE_EXTS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "py", "rb", "go", "rs", "java", "c", "h", "cpp", "hpp", "cs", "php", "swift", "kt", "vue", "svelte", "astro", "sh", "bat", "ps1", "sql"]);
 const JSON_EXTS = new Set(["json", "jsonl", "ndjson"]);
 const SHEET_EXTS = new Set(["csv", "tsv", "xls", "xlsx"]);
+const WORD_EXTS = new Set(["doc", "docx"]);
 
 export function kindIconFor(filename: string): KindMeta {
   const kind = kindOf(filename);
@@ -118,6 +130,14 @@ export function kindIconFor(filename: string): KindMeta {
   }
   if (kind === "text" && JSON_EXTS.has(ext)) {
     return { ...KIND_META.text, icon: FileJson, label: "JSON" };
+  }
+  if (WORD_EXTS.has(ext)) {
+    return {
+      label: "Word",
+      icon: FileText,
+      tile: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+      color: "text-blue-500",
+    };
   }
   if (SHEET_EXTS.has(ext)) {
     return { ...KIND_META.other, icon: FileSpreadsheet, label: "表格" };

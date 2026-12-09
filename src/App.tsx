@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CloudUpload } from "lucide-react";
 import { api, ApiError, putWithProgress, downloadUrl } from "./lib/api";
 import type { CloudFile, CloudUser, FolderNode, KindFilter, Quota, SortKey } from "./lib/types";
-import { kindOf } from "./lib/kind";
+import { isPreviewableText, isWordFile, kindOf } from "./lib/kind";
 import { defaultPasteFilename } from "./lib/format";
 import { folderChain, folderChildren, descendantIds, folderPathLabel } from "./lib/folders";
 import type { DragPayload } from "./lib/dnd";
@@ -28,6 +28,7 @@ import { FolderDialog } from "./components/FolderDialog";
 import { NoteDialog } from "./components/NoteDialog";
 import { TextPreviewModal } from "./components/TextPreviewModal";
 import { MediaPreviewModal } from "./components/MediaPreviewModal";
+import { DocxPreviewModal } from "./components/DocxPreviewModal";
 import { ConfirmDeleteDialog } from "./components/ConfirmDeleteDialog";
 import { UploadsPanel } from "./components/UploadsPanel";
 import { PasteModal } from "./components/PasteModal";
@@ -832,8 +833,10 @@ export default function App() {
     return <LoginScreen />;
   }
 
-  const previewKind = previewFile ? kindOf(previewFile.filename) : null;
-  const isMediaPreview = previewKind === "image" || previewKind === "pdf";
+  const isWordPreview = previewFile ? isWordFile(previewFile.filename) : false;
+  const isTextPreview = previewFile
+    ? !isWordPreview && isPreviewableText(previewFile.filename, previewFile.contentType)
+    : false;
   const selectionCount = selectedFiles.length + selectedFolders.length;
   const showSelectionBar = !deleting && selectionCount > 0;
 
@@ -1056,8 +1059,8 @@ export default function App() {
       </footer>
 
       {/* 弹窗 */}
-      {previewFile && isMediaPreview && (
-        <MediaPreviewModal
+      {previewFile && isWordPreview && (
+        <DocxPreviewModal
           file={previewFile}
           onClose={() => {
             if (!noteFile) setPreviewFile(null);
@@ -1065,7 +1068,7 @@ export default function App() {
           onEditNote={setNoteFile}
         />
       )}
-      {previewFile && !isMediaPreview && (
+      {previewFile && isTextPreview && (
         <TextPreviewModal
           file={previewFile}
           onClose={() => {
@@ -1073,6 +1076,15 @@ export default function App() {
           }}
           onEditNote={setNoteFile}
           onSave={saveTextFile}
+        />
+      )}
+      {previewFile && !isWordPreview && !isTextPreview && (
+        <MediaPreviewModal
+          file={previewFile}
+          onClose={() => {
+            if (!noteFile) setPreviewFile(null);
+          }}
+          onEditNote={setNoteFile}
         />
       )}
       <NoteDialog
